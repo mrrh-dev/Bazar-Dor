@@ -2,16 +2,30 @@
 
 import { Button, Spinner } from '@heroui/react';
 import Link from 'next/link';
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import NavLinks from './NavLinks';
 import { signOut, useSession } from '@/lib/auth-client';
+import { toast } from 'react-toastify';
 
 const Navbar = ({ navLinks }: { navLinks: React.ReactNode }) => {
   const router = useRouter();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
 
   const { data: session, isPending } = useSession();
+
+  // Close the dropdown when clicking outside of it
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
+        setIsMenuOpen(false);
+      }
+    };
+
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
 
   const date = new Date().toLocaleString('bn-BD', {
     dateStyle: 'full',
@@ -23,10 +37,12 @@ const Navbar = ({ navLinks }: { navLinks: React.ReactNode }) => {
     try {
       await signOut();
       setIsMenuOpen(false);
+      toast.success('সাইন আউট হয়েছে!');
       router.push('/');
       router.refresh();
     } catch (error) {
       console.error('Sign out failed:', error);
+      toast.error('সাইন আউট করা যায়নি। আবার চেষ্টা করুন।');
     }
   };
 
@@ -47,7 +63,7 @@ const Navbar = ({ navLinks }: { navLinks: React.ReactNode }) => {
           </Link>
 
           {/* Authentication section */}
-          <div className="relative flex items-center gap-2">
+          <div ref={menuRef} className="relative flex items-center gap-2">
             {isPending ? (
               <Spinner size="sm" />
             ) : user ? (

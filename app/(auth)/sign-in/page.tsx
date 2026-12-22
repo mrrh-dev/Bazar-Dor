@@ -1,72 +1,87 @@
 'use client';
 import { Button, Card, Input, Label, TextField } from '@heroui/react';
 import Link from 'next/link';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { FcGoogle } from 'react-icons/fc';
 import { FaGithub } from 'react-icons/fa';
-import React from 'react';
+import React, { Suspense, useEffect, useRef, useState } from 'react';
 import { signIn } from '@/lib/auth-client';
 import { toast } from 'react-toastify';
 
-const SignInPage = () => {
+const SignInForm = () => {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const redirectTo = searchParams.get('from') || '/';
+  const wasRedirected = searchParams.get('redirected') === '1';
+
+  const [isLoading, setIsLoading] = useState(false);
+  const [socialLoading, setSocialLoading] = useState<
+    'google' | 'github' | null
+  >(null);
+  const hasShownToast = useRef(false);
+
+  // Show a toast when the user was sent here from a protected route.
+  useEffect(() => {
+    if (wasRedirected && !hasShownToast.current) {
+      hasShownToast.current = true;
+      toast.info('এই পেজ দেখতে প্রথমে সাইন ইন করুন।');
+    }
+  }, [wasRedirected]);
+
   const onSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
 
     const formData = new FormData(e.currentTarget);
     const data = Object.fromEntries(formData.entries());
 
+    setIsLoading(true);
+
     try {
-      const { data: resdata, error } = await signIn.email({
+      const { error } = await signIn.email({
         email: String(data.email),
         password: String(data.password),
         rememberMe: true,
-        callbackURL: '/',
       });
 
       if (error) {
         console.error('Sign-in failed:', error);
-        toast(error.message || 'সাইন ইন করা যায়নি।');
+        toast.error(error.message || 'সাইন ইন করা যায়নি।');
         return;
       }
 
-      console.log('Sign-in successful:', resdata);
-      // Better Auth handles the callback URL after successful sign-in.
+      toast.success('সাইন ইন সফল হয়েছে!');
+      router.push(redirectTo);
+      router.refresh();
     } catch (error) {
       console.error('Unexpected sign-in error:', error);
-      toast('কিছু একটা সমস্যা হয়েছে। আবার চেষ্টা করুন।');
+      toast.error('কিছু একটা সমস্যা হয়েছে। আবার চেষ্টা করুন।');
+    } finally {
+      setIsLoading(false);
     }
   };
 
-  const handleGoogleSignIn = async () => {
+  const handleSocialSignIn = async (provider: 'google' | 'github') => {
+    const providerName = provider === 'google' ? 'Google' : 'GitHub';
+    setSocialLoading(provider);
+
     try {
       const { error } = await signIn.social({
-        provider: 'google',
-        callbackURL: '/',
+        provider,
+        callbackURL: redirectTo,
       });
 
       if (error) {
-        console.error('Google sign-in failed:', error);
-        toast(error.message || 'Google দিয়ে সাইন ইন করা যায়নি।');
+        console.error(`${providerName} sign-in failed:`, error);
+        toast.error(error.message || `${providerName} দিয়ে সাইন ইন করা যায়নি।`);
+        setSocialLoading(null);
       }
     } catch (error) {
-      console.error('Google sign-in error:', error);
+      console.error(`${providerName} sign-in error:`, error);
+      toast.error('কিছু একটা সমস্যা হয়েছে। আবার চেষ্টা করুন।');
+      setSocialLoading(null);
     }
   };
 
-  const handleGitHubSignIn = async () => {
-    try {
-      const { error } = await signIn.social({
-        provider: 'github',
-        callbackURL: '/',
-      });
-
-      if (error) {
-        console.error('GitHub sign-in failed:', error);
-        toast(error.message || 'GitHub দিয়ে সাইন ইন করা যায়নি।');
-      }
-    } catch (error) {
-      console.error('GitHub sign-in error:', error);
-    }
-  };
   return (
     <main className="flex min-h-screen flex-col items-center bg-[#f0f5f0] px-4 py-12">
       {/* Heading */}
@@ -101,9 +116,10 @@ const SignInPage = () => {
 
             <Button
               type="submit"
+              isDisabled={isLoading}
               className="w-full bg-green-700 font-semibold text-white"
             >
-              সাইন ইন
+              {isLoading ? 'সাইন ইন হচ্ছে...' : 'সাইন ইন'}
             </Button>
           </form>
 
@@ -112,24 +128,30 @@ const SignInPage = () => {
           <div className="grid grid-cols-2 gap-6">
             <Button
               type="button"
-              onClick={handleGoogleSignIn}
+              onClick={() => handleSocialSignIn('google')}
+              isDisabled={socialLoading !== null}
               variant="outline"
               size="sm"
               className="gap-2"
             >
               <FcGoogle />
-              Google দিয়ে চালিয়ে যান
+              {socialLoading === 'google'
+                ? 'অপেক্ষা করুন...'
+                : 'Google দিয়ে চালিয়ে যান'}
             </Button>
 
             <Button
               type="button"
-              onClick={handleGitHubSignIn}
+              onClick={() => handleSocialSignIn('github')}
+              isDisabled={socialLoading !== null}
               variant="outline"
               size="sm"
               className="gap-2"
             >
               <FaGithub />
-              GitHub দিয়ে চালিয়ে যান
+              {socialLoading === 'github'
+                ? 'অপেক্ষা করুন...'
+                : 'GitHub দিয়ে চালিয়ে যান'}
             </Button>
           </div>
 
@@ -145,6 +167,20 @@ const SignInPage = () => {
         <p className="text-sm text-gray-500">← হোম পেজে ফিরে যান</p>
       </Link>
     </main>
+  );
+};
+
+const SignInPage = () => {
+  return (
+    <Suspense
+      fallback={
+        <main className="flex min-h-screen items-center justify-center bg-[#f0f5f0]">
+          <p className="text-sm text-gray-600">লোড হচ্ছে...</p>
+        </main>
+      }
+    >
+      <SignInForm />
+    </Suspense>
   );
 };
 

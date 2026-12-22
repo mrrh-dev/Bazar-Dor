@@ -1,5 +1,5 @@
-import { useSession } from '@/lib/auth-client';
 import Link from 'next/link';
+import { notFound } from 'next/navigation';
 import React from 'react';
 export interface Paramsprops {
   params: Promise<{ id: string }>;
@@ -43,18 +43,29 @@ export function formatUnit(unit: string): string {
   return unitMap[unit.toLowerCase()] || unit;
 }
 const ProductDetailsPage = async ({ params }: Paramsprops) => {
-  //const { data: session, isPending } = useSession();
   const { id } = await params;
   const res = await fetch(
     `https://openapi.programming-hero.com/api/bazardor/products/${id}`,
   );
+
+  // Unknown product id -> show the friendly 404 page
+  if (!res.ok) {
+    notFound();
+  }
+
   const product: Product = await res.json();
-  console.log('product', product);
+
+  if (!product || !product.id) {
+    notFound();
+  }
+
   const isUp = product.change?.dir === 'up';
   const isDown = product.change?.dir === 'down';
 
-  const formatBn = (n: number) =>
-    new Intl.NumberFormat('bn-BD', { maximumFractionDigits: 0 }).format(n);
+  const formatBn = (n: number, digits = 0) =>
+    new Intl.NumberFormat('bn-BD', { maximumFractionDigits: digits }).format(
+      n,
+    );
 
   const markets = product.markets ?? [];
   const hasMarkets = markets.length > 0;
@@ -99,9 +110,14 @@ const ProductDetailsPage = async ({ params }: Paramsprops) => {
                 {product.nameBn}
               </h1>
 
-              <p className="mt-1 text-xs text-[#69756c]">
-                {product.categoryNameBn} · {formatUnit(product.unit)}
-              </p>
+              <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
+                <span className="rounded-full bg-[#e8f2e8] px-2.5 py-1 font-medium text-[#2f6b3a]">
+                  {product.categoryNameBn}
+                </span>
+                <span className="rounded-full bg-[#eef2ee] px-2.5 py-1 font-medium text-[#4c5a4f]">
+                  প্রতি {formatUnit(product.unit)}
+                </span>
+              </div>
 
               <p className="mt-2 text-xs text-[#69756c]">
                 গতকালের তুলনায় আজকের দামের পরিবর্তন
@@ -113,21 +129,25 @@ const ProductDetailsPage = async ({ params }: Paramsprops) => {
           <div className="flex flex-col items-center justify-center rounded-xl bg-[#f0f5f0] px-4 py-3">
             <p className="text-[10px] text-[#788179]">আজকের দাম</p>
 
-            <p className="text-2xl font-bold text-[#253027]">{product.today}</p>
+            <p className="text-2xl font-bold text-[#253027]">
+              {formatBn(product.today)} টাকা
+            </p>
 
-            <p className="text-xs text-[#69756c]">টাকা / {product.unit}</p>
+            <p className="text-xs text-[#69756c]">
+              প্রতি {formatUnit(product.unit)}
+            </p>
 
             <p
               className={`mt-1 text-xs font-semibold ${
                 isUp
-                  ? 'text-red-600'
+                  ? 'text-green-600'
                   : isDown
-                    ? 'text-green-600'
+                    ? 'text-red-600'
                     : 'text-gray-500'
               }`}
             >
               {isUp ? '▲' : isDown ? '▼' : '—'}{' '}
-              {Math.abs(product.change?.pct ?? 0)}%
+              {formatBn(Math.abs(product.change?.pct ?? 0), 1)}%
             </p>
           </div>
         </section>
@@ -142,7 +162,9 @@ const ProductDetailsPage = async ({ params }: Paramsprops) => {
           <div className="rounded-xl border bg-white border-[#e4ebe4] p-3">
             <p className="text-[10px] text-[#6e796f]">সর্বনিম্ন দাম</p>
             <p className="mt-1 text-base font-bold text-green-600">
-              {lowestPrice !== null ? `${formatBn(lowestPrice)} টাকা` : '—'}
+              {lowestPrice !== null
+                ? `${formatBn(lowestPrice)} টাকা`
+                : '—'}
             </p>
             <p className="text-[10px] text-[#7b857c]">সবচেয়ে কম দামের বাজার</p>
           </div>
@@ -151,7 +173,9 @@ const ProductDetailsPage = async ({ params }: Paramsprops) => {
           <div className="rounded-xl bg-white border border-[#e4ebe4] p-3">
             <p className="text-[10px] text-[#6e796f]">সর্বাধিক দাম</p>
             <p className="mt-1 text-base font-bold text-red-600">
-              {highestPrice !== null ? `${formatBn(highestPrice)} টাকা` : '—'}
+              {highestPrice !== null
+                ? `${formatBn(highestPrice)} টাকা`
+                : '—'}
             </p>
             <p className="text-[10px] text-[#7b857c]">
               সবচেয়ে বেশি দামের বাজার
@@ -162,10 +186,12 @@ const ProductDetailsPage = async ({ params }: Paramsprops) => {
           <div className="rounded-xl bg-white border border-[#e4ebe4] p-3">
             <p className="text-[10px] text-[#6e796f]">গড় দাম</p>
             <p className="mt-1 text-base font-bold text-green-700">
-              {averagePrice !== null ? `${formatBn(averagePrice)} টাকা` : '—'}
+              {averagePrice !== null
+                ? `${formatBn(averagePrice, 1)} টাকা`
+                : '—'}
             </p>
             <p className="text-[10px] text-[#7b857c]">
-              প্রতি {product.unit}-এর হিসাবে
+              প্রতি {formatUnit(product.unit)}-এর হিসাবে
             </p>
           </div>
         </div>
@@ -205,18 +231,15 @@ const ProductDetailsPage = async ({ params }: Paramsprops) => {
                     </td>
 
                     <td className="px-3 py-3 text-right text-[#566258]">
-                      {market.min} টাকা
+                      {formatBn(market.min)} টাকা
                     </td>
 
                     <td className="px-3 py-3 text-right text-[#566258]">
-                      {market.max} টাকা
+                      {formatBn(market.max)} টাকা
                     </td>
 
                     <td className="px-3 py-3 text-right font-semibold text-[#263229]">
-                      {((market.min + market.max) / 2).toLocaleString('en-US', {
-                        maximumFractionDigits: 2,
-                      })}{' '}
-                      টাকা
+                      {formatBn((market.min + market.max) / 2, 1)} টাকা
                     </td>
                   </tr>
                 ))}

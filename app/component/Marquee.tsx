@@ -6,12 +6,26 @@ interface Product {
   image: string;
   nameBn: string;
   today: number;
-  //unit: string;
+  unit: string;
   change: {
     dir: string;
     pct: number;
   };
 }
+
+const unitMap: Record<string, string> = {
+  kg: 'কেজি',
+  g: 'গ্রাম',
+  lbs: 'পাউন্ড',
+  pcs: 'টি',
+  litre: 'লিটার',
+  dozen: 'ডজন',
+  piece: 'পিস',
+};
+
+const formatUnit = (unit: string) => {
+  return unitMap[unit.toLowerCase()] || unit;
+};
 
 const formatBengaliNumber = (amount: number) => {
   return new Intl.NumberFormat('bn-BD').format(amount);
@@ -29,27 +43,39 @@ const Marquee = async () => {
   return (
     <div className="w-full border-b border-gray-200 bg-gray-50 py-2 dark:border-gray-800 dark:bg-gray-800">
       <MarqueeText direction="right" duration={10}>
-        {product.map((item: Product) => (
-          <span key={item.id} className="mx-6 inline-flex items-center gap-2">
-            <span>{item.image}</span>
-            <span>{item.nameBn}</span>
-            <span>{formatBengaliNumber(item.today)} টাকা / কেজি</span>
-            <span>
+        {product.map((item: Product) => {
+          const isUp = item.change.dir === 'up';
+          const isDown = item.change.dir === 'down';
+
+          return (
+            <span
+              key={item.id}
+              className="mx-6 inline-flex items-center gap-2"
+            >
+              <span>{item.image}</span>
+              <span>{item.nameBn}</span>
+              <span>
+                {formatBengaliNumber(item.today)} টাকা /{' '}
+                {formatUnit(item.unit)}
+              </span>
               <span
                 className={
-                  item.change.dir === 'up' ? 'text-green-600' : 'text-red-600'
+                  isUp
+                    ? 'text-green-600'
+                    : isDown
+                      ? 'text-red-600'
+                      : 'text-gray-500'
                 }
               >
-                {item.change.dir === 'up' ? '▲' : '▼'}{' '}
-                {formatBengaliNumber(item.change.pct)}
+                {isUp ? '▲' : isDown ? '▼' : '—'}{' '}
+                {formatBengaliNumber(Math.abs(item.change.pct))}%
               </span>
             </span>
-          </span>
-        ))}
+          );
+        })}
       </MarqueeText>
     </div>
   );
 };
 
 export default Marquee;
-// sticky top-0 z-50 border-b border-gray-200 p-2

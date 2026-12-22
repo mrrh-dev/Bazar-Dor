@@ -1,4 +1,3 @@
-import Image from 'next/image';
 import Link from 'next/link';
 
 interface Product {
@@ -37,9 +36,10 @@ const rise = async () => {
 };
 const FallPrice = async () => {
   const productinfo = await rise();
-  const product = productinfo.filter(
-    (item: Product) => item.change.dir === 'down',
-  );
+  const product = productinfo
+    .filter((item: Product) => item.change.dir === 'down')
+    .sort((a: Product, b: Product) => a.change.pct - b.change.pct)
+    .slice(0, 6);
 
   return (
     <div className="container mx-auto p-4">
@@ -50,7 +50,7 @@ const FallPrice = async () => {
 
       {/* 1. Responsive Grid System for Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        {product.slice(0, 9).map((item: Product) => (
+        {product.map((item: Product) => (
           <Link key={item.id} href={`/productdetails/${item.id}`}>
             <div
               key={item.id}
@@ -58,7 +58,7 @@ const FallPrice = async () => {
             >
               {/* Top Row: Product Image & Name */}
               <div className="flex items-start gap-4">
-                <div className="h-16 w-16 shrink-0 overflow-hidden rounded-xl border border-gray-100 bg-gray-50 flex items-center justify-center">
+                <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-gray-100 bg-gray-50 text-3xl">
                   <p>{item.image}</p>
                 </div>
                 <div>
@@ -66,7 +66,7 @@ const FallPrice = async () => {
                     {item.nameBn}
                   </h3>
                   <p className="text-xs font-medium text-gray-400 mt-0.5">
-                    {formatUnit(item.unit)}
+                    প্রতি {formatUnit(item.unit)}
                   </p>
                 </div>
               </div>
@@ -78,15 +78,15 @@ const FallPrice = async () => {
                     আজকের দাম
                   </p>
                   <p className="text-xl font-extrabold text-gray-900 mt-0.5">
-                    ৳{formatBengaliNumber(item.today)}
+                    {formatBengaliNumber(item.today)} টাকা
                   </p>
                 </div>
 
-                {/* Price hike indicator badge */}
-                <div className="flex items-center gap-1 rounded-full bg-green-50 px-2.5 py-1 text-xs font-bold text-red-600">
-                  <span className="text-[10px] text-green-600">▼</span>
-                  <span className="text-green-600">
-                    {formatBengaliNumber(item.change.pct)}%
+                {/* Price drop indicator badge */}
+                <div className="flex items-center gap-1 rounded-full bg-red-50 px-2.5 py-1 text-xs font-bold text-red-600">
+                  <span className="text-[10px]">▼</span>
+                  <span>
+                    {formatBengaliNumber(Math.abs(item.change.pct))}%
                   </span>
                 </div>
               </div>

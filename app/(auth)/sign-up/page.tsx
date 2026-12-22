@@ -1,13 +1,20 @@
 'use client';
 import { Button, Card, Input, Label, TextField } from '@heroui/react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { FcGoogle } from 'react-icons/fc';
 import { FaGithub } from 'react-icons/fa';
-import React from 'react';
+import React, { useState } from 'react';
 import { signIn, signUp } from '@/lib/auth-client';
 import { toast } from 'react-toastify';
 
 const SignUpPage = () => {
+  const router = useRouter();
+  const [isLoading, setIsLoading] = useState(false);
+  const [socialLoading, setSocialLoading] = useState<
+    'google' | 'github' | null
+  >(null);
+
   const onSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
 
@@ -16,12 +23,19 @@ const SignUpPage = () => {
 
     // Check whether passwords match
     if (data.password !== data.confirmPassword) {
-      toast('পাসওয়ার্ড দুটি মিলছে না!');
+      toast.error('পাসওয়ার্ড দুটি মিলছে না!');
       return;
     }
 
+    if (String(data.password).length < 8) {
+      toast.error('পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের হতে হবে।');
+      return;
+    }
+
+    setIsLoading(true);
+
     try {
-      const { data: resData, error } = await signUp.email({
+      const { error } = await signUp.email({
         name: String(data.name),
         email: String(data.email),
         password: String(data.password),
@@ -29,28 +43,40 @@ const SignUpPage = () => {
 
       if (error) {
         console.error('Sign-up failed:', error);
-        toast(error.message || 'অ্যাকাউন্ট তৈরি করা যায়নি।');
+        toast.error(error.message || 'অ্যাকাউন্ট তৈরি করা যায়নি।');
         return;
       }
 
-      console.log('Account created successfully:', resData);
-      toast('অ্যাকাউন্ট সফলভাবে তৈরি হয়েছে!');
+      toast.success('অ্যাকাউন্ট সফলভাবে তৈরি হয়েছে! এখন সাইন ইন করুন।');
+      router.push('/sign-in');
     } catch (error) {
       console.error('Unexpected sign-up error:', error);
-      toast('কিছু একটা সমস্যা হয়েছে। আবার চেষ্টা করুন।');
+      toast.error('কিছু একটা সমস্যা হয়েছে। আবার চেষ্টা করুন।');
+    } finally {
+      setIsLoading(false);
     }
   };
-  const handlegooglesignin = async () => {
-    const resData = await signIn.social({
-      provider: 'google',
-    });
-    console.log('after sign in', resData);
-  };
-  const handlegithubsignin = async () => {
-    const resData1 = await signIn.social({
-      provider: 'github',
-    });
-    console.log('after sign in', resData1);
+
+  const handleSocialSignIn = async (provider: 'google' | 'github') => {
+    const providerName = provider === 'google' ? 'Google' : 'GitHub';
+    setSocialLoading(provider);
+
+    try {
+      const { error } = await signIn.social({
+        provider,
+        callbackURL: '/',
+      });
+
+      if (error) {
+        console.error(`${providerName} sign-in failed:`, error);
+        toast.error(error.message || `${providerName} দিয়ে সাইন ইন করা যায়নি।`);
+        setSocialLoading(null);
+      }
+    } catch (error) {
+      console.error(`${providerName} sign-in error:`, error);
+      toast.error('কিছু একটা সমস্যা হয়েছে। আবার চেষ্টা করুন।');
+      setSocialLoading(null);
+    }
   };
 
   return (
@@ -101,9 +127,10 @@ const SignUpPage = () => {
 
             <Button
               type="submit"
+              isDisabled={isLoading}
               className="w-full bg-green-700 font-semibold text-white"
             >
-              অ্যাকাউন্ট তৈরি করুন
+              {isLoading ? 'অ্যাকাউন্ট তৈরি হচ্ছে...' : 'অ্যাকাউন্ট তৈরি করুন'}
             </Button>
           </form>
 
@@ -111,23 +138,31 @@ const SignUpPage = () => {
 
           <div className="grid grid-cols-2 gap-6">
             <Button
-              onClick={handlegooglesignin}
+              type="button"
+              onClick={() => handleSocialSignIn('google')}
+              isDisabled={socialLoading !== null}
               variant="outline"
               size="sm"
               className="gap-2"
             >
               <FcGoogle />
-              Google দিয়ে চালিয়ে যান
+              {socialLoading === 'google'
+                ? 'অপেক্ষা করুন...'
+                : 'Google দিয়ে চালিয়ে যান'}
             </Button>
 
             <Button
-              onClick={handlegithubsignin}
+              type="button"
+              onClick={() => handleSocialSignIn('github')}
+              isDisabled={socialLoading !== null}
               variant="outline"
               size="sm"
               className="gap-2"
             >
               <FaGithub />
-              GitHub দিয়ে চালিয়ে যান
+              {socialLoading === 'github'
+                ? 'অপেক্ষা করুন...'
+                : 'GitHub দিয়ে চালিয়ে যান'}
             </Button>
           </div>
 

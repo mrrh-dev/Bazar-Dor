@@ -1,54 +1,28 @@
 'use client';
 
-import React, { useState } from 'react';
+import React from 'react';
 import Image from 'next/image';
-import { Button, Card, Input, Label, TextField } from '@heroui/react';
-import { useSession, updateUser, signOut } from '@/lib/auth-client';
+import { Button, Card } from '@heroui/react';
+import { useSession, signOut } from '@/lib/auth-client';
 import { toast } from 'react-toastify';
 import Link from 'next/link';
-import { Router } from 'next/router';
 import { useRouter } from 'next/navigation';
 
 const ProfilePage = () => {
   const { data: session, isPending } = useSession();
   const router = useRouter();
-  const [name, setName] = useState('');
-  const [isSaving, setIsSaving] = useState(false);
-  const [hasEditedName, setHasEditedName] = useState(false);
 
   const user = session?.user;
 
-  // Use the current user's name unless they have edited the field.
-  const displayedName = hasEditedName ? name : user?.name || '';
-
-  const handleUpdateProfile = async (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-
-    if (!displayedName.trim()) {
-      toast.error('নাম লিখুন।');
-      return;
-    }
-
-    setIsSaving(true);
-
+  const handleSignOut = async () => {
     try {
-      const { error } = await updateUser({
-        name: displayedName.trim(),
-      });
-
-      if (error) {
-        toast.error(error.message || 'নাম আপডেট করা যায়নি।');
-        return;
-      }
-
-      setName(displayedName.trim());
-      setHasEditedName(false);
-      toast.success('প্রোফাইল সফলভাবে আপডেট হয়েছে!');
+      await signOut();
+      toast.success('সাইন আউট হয়েছে!');
+      router.push('/');
+      router.refresh();
     } catch (error) {
-      console.error('Profile update failed:', error);
-      toast.error('কিছু একটা সমস্যা হয়েছে। আবার চেষ্টা করুন।');
-    } finally {
-      setIsSaving(false);
+      console.error('Sign out failed:', error);
+      toast.error('সাইন আউট করা যায়নি। আবার চেষ্টা করুন।');
     }
   };
 
@@ -77,16 +51,7 @@ const ProfilePage = () => {
       </main>
     );
   }
-  const handleSignOut = async () => {
-    try {
-      await signOut();
-      //setIsMenuOpen(false);
-      router.push('/');
-      router.refresh();
-    } catch (error) {
-      console.error('Sign out failed:', error);
-    }
-  };
+
   return (
     <main className="min-h-screen bg-[#f0f5f0] px-4 py-10 md:py-16">
       <div className="mx-auto max-w-2xl">
@@ -100,7 +65,7 @@ const ProfilePage = () => {
         </div>
 
         {/* User information card */}
-        <Card className="mb-4 border border-[#e1e9e1] bg-white shadow-none">
+        <Card className="border border-[#e1e9e1] bg-white shadow-none">
           <Card.Content>
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex min-w-0 items-center gap-3">
@@ -130,54 +95,26 @@ const ProfilePage = () => {
                 </div>
               </div>
 
-              <Link href="/">
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="shrink-0 border-red-300 text-red-600"
-                  onClick={handleSignOut}
-                >
-                  সাইন আউট
-                </Button>
-              </Link>
+              <Button
+                type="button"
+                variant="outline"
+                className="shrink-0 border-red-300 text-red-600"
+                onClick={handleSignOut}
+              >
+                সাইন আউট
+              </Button>
             </div>
           </Card.Content>
         </Card>
 
-        {/* Edit profile form */}
-        <Card className="border border-[#e1e9e1] bg-white shadow-none">
-          <Card.Content>
-            <h2 className="mb-5 text-lg font-semibold text-[#253027]">তথ্য</h2>
-
-            <form
-              onSubmit={handleUpdateProfile}
-              className="flex flex-col gap-4"
-            >
-              <TextField name="name">
-                <Label className="mb-1 text-sm text-[#253027]">নাম</Label>
-
-                <Input
-                  value={displayedName}
-                  onChange={(e) => {
-                    setName(e.target.value);
-                    setHasEditedName(true);
-                  }}
-                  placeholder="আপনার নাম লিখুন"
-                  className="w-full"
-                  required
-                />
-              </TextField>
-
-              <Button
-                type="submit"
-                isDisabled={isSaving}
-                className="w-full bg-green-700 font-semibold text-white"
-              >
-                {isSaving ? 'আপডেট হচ্ছে...' : 'আপডেট'}
-              </Button>
-            </form>
-          </Card.Content>
-        </Card>
+        {/* Update information button */}
+        <div className="mt-4">
+          <Link href="/profile/update">
+            <Button className="w-full bg-green-700 font-semibold text-white sm:w-auto">
+              তথ্য আপডেট করুন
+            </Button>
+          </Link>
+        </div>
       </div>
     </main>
   );
